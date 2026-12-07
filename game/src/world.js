@@ -118,7 +118,24 @@ export function createWorld(random) {
     return { x: PITCH.x + u * PITCH.w, y: PITCH.y + v * PITCH.h };
   }
 
+  /**
+   * Law 8 kick-off positions (research file
+   * ~/workspace/makefun/soccer-research-rules.md): the ball is centred FIRST —
+   * formationPos() shifts with the ball, so it must be on the centre mark
+   * before any player is placed — then every player except the kicker stands
+   * in their own half, and opponents stand outside the centre circle
+   * (9.15 m = 78 px here; the closest opponent ends up ~113 px away). The
+   * formation's forwards stand at u=0.62, in the opponents' half, so they are
+   * mirrored into their own half (u=0.38 / 0.62). Applies to every kick-off:
+   * match start, after a goal, and the second half.
+   */
   function placeKickoff(kickoffTeam) {
+    ball.x = PITCH.x + PITCH.w / 2;
+    ball.y = PITCH.y + PITCH.h / 2;
+    ball.vx = 0;
+    ball.vy = 0;
+    ball.owner = null;
+    ball.lastTouch = null;
     for (const p of players) {
       const pos = formationPos(p);
       p.x = pos.x;
@@ -128,13 +145,10 @@ export function createWorld(random) {
       p.charge = 0;
       p.faceX = TEAMS[p.team].attack;
       p.faceY = 0;
+      if (p.role === 'FW') {
+        p.x = PITCH.x + (TEAMS[p.team].attack > 0 ? 0.38 : 0.62) * PITCH.w;
+      }
     }
-    ball.x = PITCH.x + PITCH.w / 2;
-    ball.y = PITCH.y + PITCH.h / 2;
-    ball.vx = 0;
-    ball.vy = 0;
-    ball.owner = null;
-    ball.lastTouch = null;
     state.phase = 'play';
     state.phaseTimer = 0;
     const kicker = players.find((p) => p.team === kickoffTeam && p.role === 'FW');

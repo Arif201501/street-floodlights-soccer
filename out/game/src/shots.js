@@ -72,6 +72,20 @@ function createPilot() {
 }
 
 /**
+ * Kick-off frame: the world was just reset, and reset() places a Law 8
+ * kick-off (research file ~/workspace/makefun/soccer-research-rules.md) —
+ * every player except the kicker in their own half, opponents outside the
+ * centre circle — so this frame IS the game's kick-off, not a separate
+ * arrangement. (An earlier version staged the positions here because the
+ * game's own kick-off was illegal; that is fixed in world.js now, and the
+ * staging was removed so there is exactly one kick-off shape.) The scene is
+ * then played one step, exactly like before.
+ */
+function stageKickoff(world) {
+  // Nothing to stage: world.reset() already put the Law 8 kick-off in place.
+}
+
+/**
  * Set `world` to the named scene and return the screen to draw over it.
  * kickoff: formation set, ball at the centre, 0-0. action: 25 seconds of real play.
  * goal: play until a goal, then hold the celebration frame. fulltime: the whole match
@@ -82,21 +96,27 @@ export function stageShot(name, world) {
   const pilot = createPilot();
   const stepOnce = () => world.step(STEP, pilot(world.state, STEP), false);
   if (name === 'kickoff') {
-    // Exactly one step: the clock still reads 00:00 (two seconds shows 00:59 —
-    // 120 steps of 1/60 s sum to just under 2.0 in floating point) and the
-    // kick-off taker is already the active player.
+    // Law 8 shape first, then exactly one step: the clock still reads 00:00
+    // (two seconds shows 00:59 — 120 steps of 1/60 s sum to just under 2.0 in
+    // floating point) and the kick-off taker is already the active player.
+    stageKickoff(world);
     stepOnce();
     return { screen: SCREEN_PLAY, best: 0 };
   }
   if (name === 'action') {
-    // Play until the home active player is mid-charge (about half power, so the
-    // shot-power meter is visible) — at most ACTION_LIMIT_SECONDS, so the frame
-    // stays before the first goal and the four shots tell one match in order.
+    // Play until the home active player is charging a shot (power ~1/3, so the
+    // shot-power meter is visible) — at most ACTION_LIMIT_SECONDS and never
+    // past the first goal, so the four shots still tell one match in order
+    // (kick-off 00:00, action, goal, full time). (Seed 8: first charge
+    // >= 0.30 at 05:46, 0-0, Eko lining up a shot. A two-pass "best charge"
+    // replay does NOT work here: reset() does not rewind the seeded random
+    // stream, so the replay diverges — do not reintroduce it.)
     for (let i = 0; i < ACTION_LIMIT_SECONDS / STEP; i += 1) {
       const events = stepOnce();
+      if (events & EVENT_GOAL) break;
       if (events & EVENT_OVER) break;
       const active = world.state.players.find((p) => p.active && p.team === 'home');
-      if (active && active.charge >= 0.45) break;
+      if (active && active.charge >= 0.3) break;
     }
     return { screen: SCREEN_PLAY, best: 0 };
   }

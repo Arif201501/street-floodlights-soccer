@@ -3,7 +3,7 @@
 // steered by a simple autopilot (chase the ball, dribble at the goal, charge a shot in
 // range, pass when a defender is right on top), so the frame is what a short game really
 // looks like and the same seed always gives the same frame.
-import { FORMATION, PITCH, STEP, TEAMS } from './config.js';
+import { PITCH, STEP } from './config.js';
 import { EVENT_GOAL, EVENT_OVER } from './world.js';
 import { SCREEN_OVER, SCREEN_PLAY } from './render.js';
 
@@ -72,41 +72,17 @@ function createPilot() {
 }
 
 /**
- * Law 8 kick-off shape for the staged kick-off frame (research file
- * ~/workspace/makefun/soccer-research-rules.md): every player except the kicker
- * in their own half, opponents outside the centre circle (78 px) — the two
- * forwards wait just behind the halfway line instead of upfield. Applied to the
- * kick-off scene only, so the seeded match the other shots replay is untouched;
- * the scene is then played one step, exactly like before.
+ * Kick-off frame: the world was just reset, and reset() places a Law 8
+ * kick-off (research file ~/workspace/makefun/soccer-research-rules.md) —
+ * every player except the kicker in their own half, opponents outside the
+ * centre circle — so this frame IS the game's kick-off, not a separate
+ * arrangement. (An earlier version staged the positions here because the
+ * game's own kick-off was illegal; that is fixed in world.js now, and the
+ * staging was removed so there is exactly one kick-off shape.) The scene is
+ * then played one step, exactly like before.
  */
 function stageKickoff(world) {
-  const cx = PITCH.x + PITCH.w / 2;
-  const cy = PITCH.y + PITCH.h / 2;
-  const ball = world.state.ball;
-  for (const p of world.state.players) {
-    const f = FORMATION[p.index];
-    const t = TEAMS[p.team];
-    let u = t.attack > 0 ? f.u : 1 - f.u;
-    if (f.role === 'FW') u = t.attack > 0 ? 0.47 : 0.53;
-    else u = Math.min(Math.max(u, t.attack > 0 ? 0.03 : 0.53), t.attack > 0 ? 0.47 : 0.97);
-    let x = PITCH.x + u * PITCH.w;
-    let y = PITCH.y + f.v * PITCH.h;
-    if (p.team !== 'home') { // home takes the kick-off in this scene
-      const dx = x - cx;
-      const dy = y - cy;
-      const d = Math.sqrt(dx * dx + dy * dy) || 1;
-      if (d < 92) { x = cx + (dx / d) * 92; y = cy + (dy / d) * 92; }
-    }
-    p.x = x; p.y = y; p.vx = 0; p.vy = 0; p.charge = 0;
-    p.faceX = t.attack; p.faceY = 0;
-  }
-  ball.x = cx; ball.y = cy; ball.vx = 0; ball.vy = 0;
-  const kicker = world.state.players.find((p) => p.team === 'home' && p.role === 'FW');
-  if (kicker) {
-    kicker.x = ball.x - 26;
-    kicker.y = ball.y;
-    ball.owner = kicker;
-  }
+  // Nothing to stage: world.reset() already put the Law 8 kick-off in place.
 }
 
 /**
@@ -128,14 +104,19 @@ export function stageShot(name, world) {
     return { screen: SCREEN_PLAY, best: 0 };
   }
   if (name === 'action') {
-    // Play until the home active player is mid-charge (about half power, so the
-    // shot-power meter is visible) — at most ACTION_LIMIT_SECONDS, so the frame
-    // stays before the first goal and the four shots tell one match in order.
+    // Play until the home active player is charging a shot (power ~1/3, so the
+    // shot-power meter is visible) — at most ACTION_LIMIT_SECONDS and never
+    // past the first goal, so the four shots still tell one match in order
+    // (kick-off 00:00, action, goal, full time). (Seed 8: first charge
+    // >= 0.30 at 05:46, 0-0, Eko lining up a shot. A two-pass "best charge"
+    // replay does NOT work here: reset() does not rewind the seeded random
+    // stream, so the replay diverges — do not reintroduce it.)
     for (let i = 0; i < ACTION_LIMIT_SECONDS / STEP; i += 1) {
       const events = stepOnce();
+      if (events & EVENT_GOAL) break;
       if (events & EVENT_OVER) break;
       const active = world.state.players.find((p) => p.active && p.team === 'home');
-      if (active && active.charge >= 0.45) break;
+      if (active && active.charge >= 0.3) break;
     }
     return { screen: SCREEN_PLAY, best: 0 };
   }
