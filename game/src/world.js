@@ -527,6 +527,26 @@ export function createWorld(random) {
     return events;
   }
 
+  /**
+   * Law 10.3: every kick is taken by a different player — the kick order is the
+   * two forwards, then midfield, then defence, then the goalkeeper; sudden death
+   * keeps going down the order (and only wraps past all eleven). `nth` is the
+   * team's 1-based kick number in the shootout.
+   */
+  function penKicker(team, nth) {
+    const rank = { FW: 0, MF: 1, DF: 2, GK: 3 };
+    const n = ((nth - 1) % 11) + 1;
+    let seen = 0;
+    for (let r = 0; r < 4; r += 1) {
+      for (const p of players) {
+        if (p.team !== team || rank[p.role] !== r) continue;
+        seen += 1;
+        if (seen === n) return p;
+      }
+    }
+    return null;
+  }
+
   function stepPenalties(dt) {
     const pen = state.pen;
     if (!pen) return;
@@ -538,20 +558,45 @@ export function createWorld(random) {
     const keeper = keeperTeam === 'home' ? gkHome : gkAway;
     const gx = ownGoalX(keeperTeam);
     if (pen.stage === 'setup') {
-      const shooter = players.find((p) => p.team === shooterTeam && p.role === 'FW');
+      // Law 10.3: a different kicker every kick; the ball on the penalty spot
+      // (11 m — 108 px, the spot the renderer draws); the defending keeper on
+      // the goal line between the posts; the other keeper on the goal line where
+      // it meets the penalty area (130 px out); everyone else inside the centre
+      // circle (78 px) until the ball is kicked.
+      const shooter = penKicker(shooterTeam, pen.round);
       pen.shooter = shooter;
       pen.keeper = keeper;
       pen.corner = Math.floor(random() * 4);
       pen.keeperSide = Math.floor(random() * 4);
-      if (shooter) {
-        shooter.x = attackGoalX(shooterTeam) + (shooterTeam === 'home' ? -190 : 190);
-        shooter.y = goalCentreY();
-      }
-      ball.x = attackGoalX(shooterTeam) + (shooterTeam === 'home' ? -190 : 190);
+      const goalX = attackGoalX(shooterTeam);
+      const dir = shooterTeam === 'home' ? -1 : 1;
+      ball.x = goalX + dir * 108;
       ball.y = goalCentreY();
       ball.vx = 0; ball.vy = 0; ball.owner = null;
+      if (shooter) {
+        shooter.x = goalX + dir * 150;
+        shooter.y = goalCentreY();
+        shooter.vx = 0; shooter.vy = 0; shooter.charge = 0;
+      }
       keeper.x = gx + (keeperTeam === 'home' ? 30 : -30);
       keeper.y = goalCentreY();
+      keeper.vx = 0; keeper.vy = 0;
+      const otherKeeper = shooterTeam === 'home' ? gkHome : gkAway;
+      if (otherKeeper) {
+        otherKeeper.x = gx;
+        otherKeeper.y = goalCentreY() + 130;
+        otherKeeper.vx = 0; otherKeeper.vy = 0;
+      }
+      const cx = PITCH.x + PITCH.w / 2;
+      const cy = goalCentreY();
+      let slot = 0;
+      for (const p of players) {
+        if (p === shooter || p.role === 'GK') continue;
+        p.x = cx + ((slot % 5) - 2) * 25;
+        p.y = cy + (Math.floor(slot / 5) - 1.5) * 27;
+        p.vx = 0; p.vy = 0;
+        slot += 1;
+      }
       if (pen.timer <= 0) { pen.stage = 'kick'; pen.timer = 0.55; }
     } else if (pen.stage === 'kick') {
       const cy = goalCentreY();

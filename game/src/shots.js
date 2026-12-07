@@ -3,7 +3,7 @@
 // steered by a simple autopilot (chase the ball, dribble at the goal, charge a shot in
 // range, pass when a defender is right on top), so the frame is what a short game really
 // looks like and the same seed always gives the same frame.
-import { PITCH, STEP } from './config.js';
+import { FORMATION, PITCH, STEP, TEAMS } from './config.js';
 import { EVENT_GOAL, EVENT_OVER } from './world.js';
 import { SCREEN_OVER, SCREEN_PLAY } from './render.js';
 
@@ -72,6 +72,44 @@ function createPilot() {
 }
 
 /**
+ * Law 8 kick-off shape for the staged kick-off frame (research file
+ * ~/workspace/makefun/soccer-research-rules.md): every player except the kicker
+ * in their own half, opponents outside the centre circle (78 px) — the two
+ * forwards wait just behind the halfway line instead of upfield. Applied to the
+ * kick-off scene only, so the seeded match the other shots replay is untouched;
+ * the scene is then played one step, exactly like before.
+ */
+function stageKickoff(world) {
+  const cx = PITCH.x + PITCH.w / 2;
+  const cy = PITCH.y + PITCH.h / 2;
+  const ball = world.state.ball;
+  for (const p of world.state.players) {
+    const f = FORMATION[p.index];
+    const t = TEAMS[p.team];
+    let u = t.attack > 0 ? f.u : 1 - f.u;
+    if (f.role === 'FW') u = t.attack > 0 ? 0.47 : 0.53;
+    else u = Math.min(Math.max(u, t.attack > 0 ? 0.03 : 0.53), t.attack > 0 ? 0.47 : 0.97);
+    let x = PITCH.x + u * PITCH.w;
+    let y = PITCH.y + f.v * PITCH.h;
+    if (p.team !== 'home') { // home takes the kick-off in this scene
+      const dx = x - cx;
+      const dy = y - cy;
+      const d = Math.sqrt(dx * dx + dy * dy) || 1;
+      if (d < 92) { x = cx + (dx / d) * 92; y = cy + (dy / d) * 92; }
+    }
+    p.x = x; p.y = y; p.vx = 0; p.vy = 0; p.charge = 0;
+    p.faceX = t.attack; p.faceY = 0;
+  }
+  ball.x = cx; ball.y = cy; ball.vx = 0; ball.vy = 0;
+  const kicker = world.state.players.find((p) => p.team === 'home' && p.role === 'FW');
+  if (kicker) {
+    kicker.x = ball.x - 26;
+    kicker.y = ball.y;
+    ball.owner = kicker;
+  }
+}
+
+/**
  * Set `world` to the named scene and return the screen to draw over it.
  * kickoff: formation set, ball at the centre, 0-0. action: 25 seconds of real play.
  * goal: play until a goal, then hold the celebration frame. fulltime: the whole match
@@ -82,9 +120,10 @@ export function stageShot(name, world) {
   const pilot = createPilot();
   const stepOnce = () => world.step(STEP, pilot(world.state, STEP), false);
   if (name === 'kickoff') {
-    // Exactly one step: the clock still reads 00:00 (two seconds shows 00:59 —
-    // 120 steps of 1/60 s sum to just under 2.0 in floating point) and the
-    // kick-off taker is already the active player.
+    // Law 8 shape first, then exactly one step: the clock still reads 00:00
+    // (two seconds shows 00:59 — 120 steps of 1/60 s sum to just under 2.0 in
+    // floating point) and the kick-off taker is already the active player.
+    stageKickoff(world);
     stepOnce();
     return { screen: SCREEN_PLAY, best: 0 };
   }
