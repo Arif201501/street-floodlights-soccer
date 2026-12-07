@@ -1,0 +1,1 @@
+{"description":"STREET FLOODLIGHTS: 11v11 night street soccer, 22 players, rain-slick pitch, stamina + shot-power, crowd chants, 2x90s halves + penalties, 4 screenshots","license":"MIT","name":"street-floodlights-soccer","scripts":{"build":"mkdir -p out && MAKEFUN_OUTPUT_DIR=out node main.ts","start":"node serve.ts"},"type":"module","version":"1.0.0"}
