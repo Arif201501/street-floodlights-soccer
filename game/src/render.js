@@ -81,8 +81,8 @@ export function createRenderer(canvas) {
     ];
     for (const [tx, ty] of towers) {
       const g = context.createRadialGradient(tx, ty, 10, tx, ty, 430);
-      g.addColorStop(0, 'rgba(255,246,200,0.20)');
-      g.addColorStop(0.5, 'rgba(255,246,200,0.06)');
+      g.addColorStop(0, 'rgba(255,246,200,0.27)');
+      g.addColorStop(0.5, 'rgba(255,246,200,0.08)');
       g.addColorStop(1, 'rgba(255,246,200,0)');
       context.fillStyle = g;
       context.fillRect(tx - 430, ty - 430, 860, 860);
@@ -323,7 +323,8 @@ export function createRenderer(canvas) {
   function drawMeters(state) {
     const active = state.players.find((p) => p.active);
     if (!active) return;
-    const bx = FIELD.width / 2 - 130;
+    // Bottom-right, clear of the event feed at bottom-left.
+    const bx = FIELD.width - PITCH.x - 260;
     const by = FIELD.height - 34;
     // Stamina bar.
     text('STAMINA', bx - 8, by + 7, 12, PALETTE.muted, 'right', '700');

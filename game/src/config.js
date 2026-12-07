@@ -105,8 +105,8 @@ export const PUDDLES = [
 export const PALETTE = {
   backdrop: '#070a12',
   night: '#0a0f1e',
-  pitchA: '#14532a',
-  pitchB: '#124a26',
+  pitchA: '#175e30',
+  pitchB: '#14512b',
   pitchLine: '#e8f3e4',
   crowd: '#0d1220',
   stand: '#131a2c',
