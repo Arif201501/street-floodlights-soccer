@@ -64,7 +64,9 @@ export function createWorld(random) {
     else if (side === 1) { x = 24 + random() * (FIELD.width - 48); y = PITCH.y + PITCH.h + 14 + random() * 52; }
     else if (side === 2) { x = 14 + random() * 36; y = PITCH.y + random() * PITCH.h; }
     else { x = FIELD.width - 50 + random() * 36; y = PITCH.y + random() * PITCH.h; }
-    crowd.push({ x, y, color: random() < 0.5 ? '#f5c518' : random() < 0.5 ? '#d8402c' : '#e8eef5', phase: random() * Math.PI * 2 });
+    // Size varies by index, not by random(): the seeded stream — and so the
+    // match each seed replays — stays exactly as it was.
+    crowd.push({ x, y, color: random() < 0.5 ? '#f5c518' : random() < 0.5 ? '#d8402c' : '#e8eef5', phase: random() * Math.PI * 2, size: 2.2 + (i % 4) * 0.6 });
   }
   const particles = [];
   const state = {
@@ -213,6 +215,7 @@ export function createWorld(random) {
     ball.lastTouch = p;
     p.charge = 0;
     state.stats.shots += 1;
+    pushFeed(`${p.name} shoots at goal!`);
   }
   function passBall(p, mx, my) {
     let best = null;
@@ -426,6 +429,7 @@ export function createWorld(random) {
       ball.vx = o.vx;
       ball.vy = o.vy;
       if (o === active) {
+        if (inputSafe.shoot && o.charge === 0) pushFeed(`${o.name} lines up a shot!`);
         if (inputSafe.shoot) o.charge = Math.min(1, o.charge + dt / PLAYER.chargeTime);
         if (inputSafe.shootRelease && o.charge > 0.08) kickBall(o, o.charge, (inputSafe.aimY ?? 0) * 46);
         else if (inputSafe.shootRelease) o.charge = 0;
@@ -479,6 +483,7 @@ export function createWorld(random) {
           ball.vy = (random() - 0.5) * 420 + (ball.y < goalCentreY() ? -120 : 120);
           ball.lastTouch = p;
           state.stats.saves += 1;
+          pushFeed(`Saved by ${p.name}!`);
           break;
         }
       }

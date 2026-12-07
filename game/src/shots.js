@@ -7,8 +7,7 @@ import { PITCH, STEP } from './config.js';
 import { EVENT_GOAL, EVENT_OVER } from './world.js';
 import { SCREEN_OVER, SCREEN_PLAY } from './render.js';
 
-const KICKOFF_SECONDS = 2;
-const ACTION_SECONDS = 25;
+const ACTION_LIMIT_SECONDS = 75;
 const GOAL_LIMIT_SECONDS = 240;
 const FULLTIME_LIMIT_SECONDS = 420;
 const GOAL_HOLD_SECONDS = 1.4;
@@ -83,12 +82,21 @@ export function stageShot(name, world) {
   const pilot = createPilot();
   const stepOnce = () => world.step(STEP, pilot(world.state, STEP), false);
   if (name === 'kickoff') {
-    for (let i = 0; i < KICKOFF_SECONDS / STEP; i += 1) stepOnce();
+    // Exactly one step: the clock still reads 00:00 (two seconds shows 00:59 —
+    // 120 steps of 1/60 s sum to just under 2.0 in floating point) and the
+    // kick-off taker is already the active player.
+    stepOnce();
     return { screen: SCREEN_PLAY, best: 0 };
   }
   if (name === 'action') {
-    for (let i = 0; i < ACTION_SECONDS / STEP; i += 1) {
-      if (stepOnce() & EVENT_OVER) break;
+    // Play until the home active player is mid-charge (about half power, so the
+    // shot-power meter is visible) — at most ACTION_LIMIT_SECONDS, so the frame
+    // stays before the first goal and the four shots tell one match in order.
+    for (let i = 0; i < ACTION_LIMIT_SECONDS / STEP; i += 1) {
+      const events = stepOnce();
+      if (events & EVENT_OVER) break;
+      const active = world.state.players.find((p) => p.active && p.team === 'home');
+      if (active && active.charge >= 0.45) break;
     }
     return { screen: SCREEN_PLAY, best: 0 };
   }

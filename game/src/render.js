@@ -54,22 +54,26 @@ export function createRenderer(canvas) {
   function drawStands(state, now) {
     context.fillStyle = PALETTE.stand;
     context.fillRect(0, 0, FIELD.width, FIELD.height);
-    // Sponsor boards along the top and bottom stands.
+    // Sponsor boards along the top and bottom stands, each carrying its own
+    // sponsor name so the boards read as boards, not blank colour bars.
+    const sponsors = ['GARUDA SPORT', 'SENAYAN', 'FLOODLIGHTS', 'KOPI SENJA', 'BELONG ENERGY', 'NIGHT CUP', 'SEPAK BOLA', 'LAPANGAN BECEK', 'STREET SOCCER'];
     for (let i = 0; i < 9; i += 1) {
-      context.fillStyle = i % 2 === 0 ? PALETTE.bannerA : PALETTE.bannerB;
+      const yellow = i % 2 === 0;
+      context.fillStyle = yellow ? PALETTE.bannerA : PALETTE.bannerB;
       context.fillRect(PITCH.x + i * 128, PITCH.y - 58, 118, 16);
       context.fillRect(PITCH.x + i * 128, PITCH.y + PITCH.h + 42, 118, 16);
+      const cx = PITCH.x + i * 128 + 59;
+      const ink = yellow ? '#0d1220' : '#f8fafc';
+      text(sponsors[i], cx, PITCH.y - 46, 12, ink, 'center', '800');
+      text(sponsors[i], cx, PITCH.y + PITCH.h + 54, 12, ink, 'center', '800');
     }
-    text('GARUDA STREET', PITCH.x + 60, PITCH.y - 46, 11, '#0d1220', 'center', '700');
-    text('RAWA BELONG', PITCH.x + 188, PITCH.y - 46, 11, '#f8fafc', 'center', '700');
-    text('LAPANGAN BECEK SENAYAN', FIELD.width / 2, PITCH.y - 46, 11, '#9aa7b8', 'center', '700');
-    text('STREET FLOODLIGHTS', PITCH.x + PITCH.w - 60, PITCH.y - 46, 11, '#0d1220', 'center', '700');
-    // The crowd: seeded dots that bounce harder as the excitement rises.
+    // The crowd: seeded dots that bounce harder as the excitement rises, in
+    // varied sizes so the stands read as people, not a dotted pattern.
     for (const dot of state.crowd) {
       const bounce = Math.abs(Math.sin(now * 3 + dot.phase)) * 3 * state.excitement;
       context.fillStyle = dot.color;
       context.beginPath();
-      context.arc(dot.x, dot.y - bounce, 2.4, 0, Math.PI * 2);
+      context.arc(dot.x, dot.y - bounce, dot.size ?? 2.4, 0, Math.PI * 2);
       context.fill();
     }
   }
@@ -326,6 +330,18 @@ export function createRenderer(canvas) {
     // Bottom-right, clear of the event feed at bottom-left.
     const bx = FIELD.width - PITCH.x - 260;
     const by = FIELD.height - 34;
+    // An opaque card behind the meters so the sponsor boards underneath cannot
+    // bleed through the bars or collide with their labels (the power bar sits
+    // exactly on the boards' row when a shot is charging).
+    const top = (active.charge > 0 ? by - 22 : by) - 12;
+    const panelX = bx - 78;
+    const panelRight = FIELD.width - PITCH.x + 8;
+    context.fillStyle = 'rgba(7,10,18,0.95)';
+    roundRect(panelX, top, panelRight - panelX, by + 17 - top, 8);
+    context.fill();
+    context.strokeStyle = PALETTE.panelEdge;
+    context.lineWidth = 1.5;
+    context.stroke();
     // Stamina bar.
     text('STAMINA', bx - 8, by + 7, 12, PALETTE.muted, 'right', '700');
     context.fillStyle = '#1c2733';
@@ -347,11 +363,15 @@ export function createRenderer(canvas) {
     const lines = state.feed.slice(-3);
     if (lines.length === 0) return;
     context.textBaseline = 'top';
-    context.fillStyle = 'rgba(7,10,18,0.72)';
+    // Near-opaque so the sponsor boards behind it cannot bleed through and dim the text.
+    context.fillStyle = 'rgba(7,10,18,0.95)';
     const w = 560;
     const h = lines.length * 20 + 12;
     roundRect(PITCH.x, FIELD.height - h - 12, w, h, 8);
     context.fill();
+    context.strokeStyle = PALETTE.panelEdge;
+    context.lineWidth = 1.5;
+    context.stroke();
     lines.forEach((line, i) => text(line, PITCH.x + 12, FIELD.height - h - 12 + 8 + i * 20, 14, i === lines.length - 1 ? PALETTE.text : PALETTE.muted, 'left'));
   }
 
