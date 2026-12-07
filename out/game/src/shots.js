@@ -155,7 +155,19 @@ export function stageShot(name, world) {
     // (two seconds shows 00:59 — 120 steps of 1/60 s sum to just under 2.0 in
     // floating point) and the kick-off taker is already the active player.
     stageKickoff(world);
+    // M1 (QC ronde 10): that one step dribbles the ball 11 px off the centre
+    // mark — the carrier's ball rides at their feet (world.js: ball = owner
+    // + face*15). A frame labelled 00:00 must show the ball exactly on the
+    // centre mark (Law 8, DESIGN.md §5), so put it back where placeKickoff
+    // left it. Visual-only: no step follows, the replay is untouched.
+    const ball = world.state.ball;
+    const centreX = ball.x;
+    const centreY = ball.y;
     stepOnce();
+    ball.x = centreX;
+    ball.y = centreY;
+    ball.vx = 0;
+    ball.vy = 0;
     return { screen: SCREEN_PLAY, best: 0 };
   }
   if (name === 'action') {
