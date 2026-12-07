@@ -60,7 +60,13 @@ export function createWorld(random) {
     const side = Math.floor(random() * 4);
     let x = 0;
     let y = 0;
-    if (side === 0) { x = 24 + random() * (FIELD.width - 48); y = PITCH.y - 34 - random() * 52; }
+    // Top stand: this band used to start at y=18, under the scoreboard
+    // (y18-90), so dots near its top edge bounced above the scoreboard's
+    // top edge as specks (QC ronde 8). Worst-case dot top is y - 3 (max
+    // bounce, excitement<=1) - 4.0 (max size); y>=32 clears y=18 with
+    // margin, rounded corners included. Same random() call count/order,
+    // so the seeded match replay is unchanged.
+    if (side === 0) { x = 24 + random() * (FIELD.width - 48); y = 32 + random() * (PITCH.y - 34 - 32); }
     else if (side === 1) { x = 24 + random() * (FIELD.width - 48); y = PITCH.y + PITCH.h + 14 + random() * 52; }
     else if (side === 2) { x = 14 + random() * 36; y = PITCH.y + random() * PITCH.h; }
     else { x = FIELD.width - 50 + random() * 36; y = PITCH.y + random() * PITCH.h; }
