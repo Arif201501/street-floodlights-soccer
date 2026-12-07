@@ -43,5 +43,5 @@ game is plain static files under `game/`.
 
 ## Screenshots
 
-`?shot=kickoff&seed=1`, `?shot=action&seed=1`, `?shot=goal&seed=1`,
-`?shot=fulltime&seed=1` stage the four scenes in `screenshots/` (see `shots.json`).
+`?shot=kickoff&seed=8`, `?shot=action&seed=8`, `?shot=goal&seed=8`,
+`?shot=fulltime&seed=8` stage the four scenes in `screenshots/` (see `shots.json`).

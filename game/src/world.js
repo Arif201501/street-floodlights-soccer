@@ -341,6 +341,17 @@ export function createWorld(random) {
     spawnFireworks(scoringTeam === 'home' ? PITCH.x + PITCH.w - 20 : PITCH.x + 20, goalCentreY());
     state.phase = 'goal';
     state.phaseTimer = GOAL_FREEZE;
+    // The ball rests INSIDE the net it just entered. The goal is only
+    // registered once the ball is past the line + GOAL.depth, so without this
+    // the ball froze behind the back of the net, floating over the stands
+    // (QC ronde 7, F1: ball at x≈35, net at x 44–70). Law 10: the goal counts
+    // once the whole ball crosses the line — the celebration frame must show
+    // it in the net. The ball is not used again until the next kick-off
+    // resets it to the centre, so this cannot change the replay.
+    const gx = scoringTeam === 'away' ? PITCH.x : PITCH.x + PITCH.w;
+    const dir = scoringTeam === 'away' ? -1 : 1;
+    ball.x = gx + dir * 13;
+    ball.y = clamp(ball.y, goalCentreY() - GOAL.mouth / 2 + BALL.radius + 1, goalCentreY() + GOAL.mouth / 2 - BALL.radius - 1);
     ball.vx = 0;
     ball.vy = 0;
   }

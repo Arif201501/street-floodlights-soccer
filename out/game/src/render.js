@@ -33,12 +33,17 @@ export function createRenderer(canvas) {
   }
 
   const fonts = new Map();
-  function text(value, x, y, size, color, align, weight) {
+  // The baseline is set on EVERY call: the canvas keeps it between frames, and
+  // the feed's 'top' baseline used to leak into the next frame's stands /
+  // scoreboard text, hanging the sponsor-board names below their boards where
+  // the board edge and the feed card cut them in half (QC ronde 7, M2).
+  function text(value, x, y, size, color, align, weight, baseline) {
     const key = `${size}:${weight ?? ''}`;
     if (!fonts.has(key)) fonts.set(key, `${weight ?? ''} ${size}px ${FONT}`);
     context.font = fonts.get(key);
     context.fillStyle = color;
     context.textAlign = align;
+    context.textBaseline = baseline ?? 'alphabetic';
     context.fillText(value, x, y);
   }
   function roundRect(x, y, w, h, r) {
@@ -56,16 +61,19 @@ export function createRenderer(canvas) {
     context.fillRect(0, 0, FIELD.width, FIELD.height);
     // Sponsor boards along the top and bottom stands, each carrying its own
     // sponsor name so the boards read as boards, not blank colour bars.
+    // The bottom row sits directly under the pitch (2 px below the line), clear
+    // of the event-feed card below it: the feed card used to cover the first
+    // four boards in every 3-line frame (QC ronde 7, M2).
     const sponsors = ['GARUDA SPORT', 'SENAYAN', 'FLOODLIGHTS', 'KOPI SENJA', 'BELONG ENERGY', 'NIGHT CUP', 'SEPAK BOLA', 'LAPANGAN BECEK', 'STREET SOCCER'];
     for (let i = 0; i < 9; i += 1) {
       const yellow = i % 2 === 0;
       context.fillStyle = yellow ? PALETTE.bannerA : PALETTE.bannerB;
       context.fillRect(PITCH.x + i * 128, PITCH.y - 58, 118, 16);
-      context.fillRect(PITCH.x + i * 128, PITCH.y + PITCH.h + 42, 118, 16);
+      context.fillRect(PITCH.x + i * 128, PITCH.y + PITCH.h + 2, 118, 16);
       const cx = PITCH.x + i * 128 + 59;
       const ink = yellow ? '#0d1220' : '#f8fafc';
       text(sponsors[i], cx, PITCH.y - 46, 12, ink, 'center', '800');
-      text(sponsors[i], cx, PITCH.y + PITCH.h + 54, 12, ink, 'center', '800');
+      text(sponsors[i], cx, PITCH.y + PITCH.h + 14, 12, ink, 'center', '800');
     }
     // The crowd: seeded dots that bounce harder as the excitement rises, in
     // varied sizes so the stands read as people, not a dotted pattern.
@@ -364,7 +372,6 @@ export function createRenderer(canvas) {
   function drawFeed(state) {
     const lines = state.feed.slice(-3);
     if (lines.length === 0) return;
-    context.textBaseline = 'top';
     // Near-opaque so the sponsor boards behind it cannot bleed through and dim the text.
     context.fillStyle = 'rgba(7,10,18,0.95)';
     const w = 560;
@@ -374,7 +381,7 @@ export function createRenderer(canvas) {
     context.strokeStyle = PALETTE.panelEdge;
     context.lineWidth = 1.5;
     context.stroke();
-    lines.forEach((line, i) => text(line, PITCH.x + 12, FIELD.height - h - 12 + 8 + i * 20, 14, i === lines.length - 1 ? PALETTE.text : PALETTE.muted, 'left'));
+    lines.forEach((line, i) => text(line, PITCH.x + 12, FIELD.height - h - 12 + 8 + i * 20, 14, i === lines.length - 1 ? PALETTE.text : PALETTE.muted, 'left', undefined, 'top'));
   }
 
   function drawPanel(title, lines, prompt) {
@@ -388,7 +395,6 @@ export function createRenderer(canvas) {
     context.strokeStyle = PALETTE.panelEdge;
     context.lineWidth = 1.5;
     context.strokeRect(x, y, PANEL.width, height);
-    context.textBaseline = 'alphabetic';
     text(title, FIELD.width / 2, y + 78, 46, PALETTE.text, 'center', '800');
     for (let index = 0; index < lines.length; index += 1) {
       text(lines[index], FIELD.width / 2, y + PANEL.top + index * PANEL.line, 20, PALETTE.muted, 'center');
@@ -407,6 +413,17 @@ export function createRenderer(canvas) {
     drawPitch();
     drawFloodlights();
     drawRain(state);
+    // Goal celebration, high up under the scoreboard and drawn BEFORE the
+    // players, so a banner can never hide a player's number again (QC ronde 7,
+    // M1: the centred banner covered Eko #10 and Sigit #10 at y≈278). The
+    // frame's own tokens sit clear of it as well — verified against the
+    // staged goal frame — and in live play any token in front of it still
+    // reads, because the players paint over the banner.
+    if (state.phase === 'goal') {
+      text('GOOOL!', FIELD.width / 2, FIELD.height / 2 - 150, 76, PALETTE.gold, 'center', '800');
+      const last = state.scorers[state.scorers.length - 1];
+      if (last) text(`${last.name} · ${last.minute}' · ${state.score.home}-${state.score.away}`, FIELD.width / 2, FIELD.height / 2 - 108, 24, PALETTE.text, 'center', '700');
+    }
     drawPlayers(state);
     drawBall(state);
     drawParticles(state);
@@ -422,12 +439,6 @@ export function createRenderer(canvas) {
     drawScoreboard(state, clockText ?? '00:00', screen);
     drawMeters(state);
     drawFeed(state);
-    if (state.phase === 'goal') {
-      context.textBaseline = 'alphabetic';
-      text('GOOOL!', FIELD.width / 2, FIELD.height / 2 - 40, 84, PALETTE.gold, 'center', '800');
-      const last = state.scorers[state.scorers.length - 1];
-      if (last) text(`${last.name} · ${last.minute}' · ${state.score.home}-${state.score.away}`, FIELD.width / 2, FIELD.height / 2 + 8, 24, PALETTE.text, 'center', '700');
-    }
     if (screen === SCREEN_PAUSED) {
       drawPanel('Paused', ['The rain keeps falling. The crowd keeps waiting.'], 'Press P to resume');
     } else if (screen === SCREEN_OVER) {
@@ -437,6 +448,9 @@ export function createRenderer(canvas) {
         state.motm ? `Man of the Match: ${state.motm.name} (${TEAMS[state.motm.team].short} #${state.motm.number})` : '',
       ].filter((line) => line !== '');
       drawPanel('FULL TIME', lines, 'Press Space to play again');
+      // The panel dims the whole frame, feed included — repaint the feed on
+      // top of the dim so its text stays full-bright (QC ronde 7, M3).
+      drawFeed(state);
     }
   }
 
