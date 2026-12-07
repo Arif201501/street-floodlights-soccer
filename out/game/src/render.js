@@ -291,7 +291,7 @@ export function createRenderer(canvas) {
     context.globalAlpha = 1;
   }
 
-  function drawScoreboard(state, clockText) {
+  function drawScoreboard(state, clockText, screen) {
     context.fillStyle = PALETTE.panel;
     roundRect(SCOREBAR.x, SCOREBAR.y, SCOREBAR.w, SCOREBAR.h, 10);
     context.fill();
@@ -318,9 +318,11 @@ export function createRenderer(canvas) {
     text('-', FIELD.width / 2, cy + 10, 40, PALETTE.muted, 'center', '800');
     text(`${state.score.away}`, FIELD.width / 2 + 118, cy + 10, 40, PALETTE.text, 'center', '800');
     text(clockText, FIELD.width / 2, cy - 16, 22, PALETTE.gold, 'center', '800');
-    const halfLabel = state.phase === 'penalties'
-      ? `PEN ${state.penScore.home}-${state.penScore.away}`
-      : state.half === 1 ? '1ST HALF' : '2ND HALF';
+    const halfLabel = screen === SCREEN_OVER
+      ? 'FULL TIME'
+      : state.phase === 'penalties'
+        ? `PEN ${state.penScore.home}-${state.penScore.away}`
+        : state.half === 1 ? '1ST HALF' : '2ND HALF';
     text(halfLabel, FIELD.width / 2, cy + 26, 12, PALETTE.muted, 'center', '700');
   }
 
@@ -417,7 +419,7 @@ export function createRenderer(canvas) {
       ], 'Press Space or click to kick off');
       return;
     }
-    drawScoreboard(state, clockText ?? '00:00');
+    drawScoreboard(state, clockText ?? '00:00', screen);
     drawMeters(state);
     drawFeed(state);
     if (state.phase === 'goal') {
