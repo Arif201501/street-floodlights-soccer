@@ -9,8 +9,8 @@
 // Tab to switch player, two 90-second halves and penalties if level. Put your 4 PNG or
 // JPEG screenshots in screenshots/ (the first by name is the cover) and run it.
 //
-// Verified locally 8 Dec 2026: two runs produce byte-identical dossier.json (642,219
-// bytes), 4 JPEG screenshots totalling 434,536 bytes, each under the 256 KiB cap.
+// Verified locally 8 Dec 2026: two runs produce byte-identical dossier.json, and the
+// 4 JPEG screenshots are each under the 256 KiB cap.
 //
 // Serve it locally with `node serve.ts`, then open http://localhost:8080.
 // Outside the grader's container, MAKEFUN_OUTPUT_DIR stands in for /output:
