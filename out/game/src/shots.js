@@ -14,6 +14,61 @@ const GOAL_HOLD_SECONDS = 1.4;
 const SHOOT_RANGE = 310;
 const CHARGE_SECONDS = 0.5;
 
+/** Token diameter is 22 px (PLAYER.radius 11, render.js): two tokens closer than
+ * 24 px visibly overlap and one number hides behind the other. */
+const TOKEN_MIN_GAP = 24;
+
+/**
+ * Visual-only separation for a staged frame: push apart any two players closer
+ * than TOKEN_MIN_GAP until every pair is at least that far apart. Runs AFTER
+ * staging finished and no further step follows in this shot, so it cannot change
+ * the replay, score, scorers, MOTM, feed or clock — it only moves where tokens
+ * are drawn. Deterministic (fixed pair order, no randomness) and players stay
+ * inside the pitch. Used for the goal celebration and action frames, where a
+ * goalmouth scramble / tackle can leave two tokens on top of each other.
+ */
+function separatePlayers(world) {
+  const players = world.state.players;
+  // If the ball is owned, it rides with its owner so the dribble keeps the
+  // exact offset the simulation produced (the ball is not a token, so it is
+  // not part of the gap check — it just must not be left behind).
+  const ball = world.state.ball;
+  const owner = ball && ball.owner ? ball.owner : null;
+  const ownerX0 = owner ? owner.x : 0;
+  const ownerY0 = owner ? owner.y : 0;
+  const minX = PITCH.x + 11;
+  const maxX = PITCH.x + PITCH.w - 11;
+  const minY = PITCH.y + 11;
+  const maxY = PITCH.y + PITCH.h - 11;
+  for (let iter = 0; iter < 100; iter += 1) {
+    let moved = false;
+    for (let i = 0; i < players.length; i += 1) {
+      for (let j = i + 1; j < players.length; j += 1) {
+        const a = players[i];
+        const b = players[j];
+        let dx = b.x - a.x;
+        let dy = b.y - a.y;
+        let d = Math.sqrt(dx * dx + dy * dy);
+        if (d >= TOKEN_MIN_GAP) continue;
+        if (d === 0) { dx = 1; dy = 0; d = 1; }
+        const push = (TOKEN_MIN_GAP - d) / 2;
+        const ux = dx / d;
+        const uy = dy / d;
+        a.x = Math.min(Math.max(a.x - ux * push, minX), maxX);
+        a.y = Math.min(Math.max(a.y - uy * push, minY), maxY);
+        b.x = Math.min(Math.max(b.x + ux * push, minX), maxX);
+        b.y = Math.min(Math.max(b.y + uy * push, minY), maxY);
+        moved = true;
+      }
+    }
+    if (!moved) break;
+  }
+  if (owner) {
+    ball.x += owner.x - ownerX0;
+    ball.y += owner.y - ownerY0;
+  }
+}
+
 function goalTarget() {
   return { x: PITCH.x + PITCH.w, y: PITCH.y + PITCH.h / 2 };
 }
@@ -118,6 +173,10 @@ export function stageShot(name, world) {
       const active = world.state.players.find((p) => p.active && p.team === 'home');
       if (active && active.charge >= 0.3) break;
     }
+    // Tackle frame: the pressing defender can end up on top of the carrier's
+    // token (seed 8: Eko vs Ilham 11.3 px). Visual-only separation, no step
+    // follows, so the replay is untouched.
+    separatePlayers(world);
     return { screen: SCREEN_PLAY, best: 0 };
   }
   if (name === 'goal') {
@@ -130,6 +189,10 @@ export function stageShot(name, world) {
     if (goalSeen) {
       for (let i = 0; i < GOAL_HOLD_SECONDS / STEP; i += 1) stepOnce();
     }
+    // Celebration frame: the goalmouth scramble can leave two tokens on top of
+    // each other (seed 8: Agus #4 vs Dimas #5, 13.8 px). Visual-only
+    // separation, no step follows, so the replay is untouched.
+    separatePlayers(world);
     return { screen: SCREEN_PLAY, best: 0 };
   }
   for (let i = 0; i < FULLTIME_LIMIT_SECONDS / STEP; i += 1) {
