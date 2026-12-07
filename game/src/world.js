@@ -252,6 +252,10 @@ export function createWorld(random) {
     ball.owner = null;
     ball.lastTouch = p;
     state.stats.passes += 1;
+    // Feed records every real pass: the commentary must show what actually
+    // happened, so the kick-off line ages out of the last 3 once play is
+    // under way (a feed still showing kick-off at 05:46 is a stale line).
+    pushFeed(`${p.name} passes to ${best.name}!`);
   }
 
   function movePlayer(p, tx, ty, dt, sprint) {
